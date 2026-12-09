@@ -85,11 +85,12 @@ async function getTokenClient(clientId: string): Promise<google.accounts.oauth2.
         return;
       }
 
-      accessToken = response.access_token;
+      const token = response.access_token;
+      accessToken = token;
       const expiresInSec = Number(response.expires_in) || 3600;
       expiresAt = Date.now() + expiresInSec * 1000;
-      saveStoredToken(accessToken, expiresAt);
-      current.resolve(accessToken);
+      saveStoredToken(token, expiresAt);
+      current.resolve(token);
     },
     error_callback: (err) => {
       const current = pending;
