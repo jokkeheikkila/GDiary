@@ -1,0 +1,17 @@
+{
+  "name": "GDiary",
+  "short_name": "GDiary",
+  "description": "Fast, dynamic diary backed by your own Google Sheet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2eee7",
+  "theme_color": "#635b8c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
