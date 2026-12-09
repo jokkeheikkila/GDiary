@@ -274,6 +274,43 @@ textarea:focus {
   flex: 1;
 }
 
+.type-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.type-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.55rem;
+  color: var(--b0);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-icon:hover,
+.btn-icon:focus-visible {
+  background: var(--bg2);
+  border-color: var(--vio);
+  color: var(--vio2);
+}
+
+.btn-icon:focus-visible {
+  outline: 2px solid var(--vio);
+  outline-offset: -1px;
+}
+
 .btn {
   font: inherit;
   font-size: 0.9rem;

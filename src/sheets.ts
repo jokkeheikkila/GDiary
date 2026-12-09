@@ -54,6 +54,10 @@ export function getSpreadsheetUrl(spreadsheetId: string): string {
   return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
 }
 
+export function getConfigSheetUrl(spreadsheetId: string): string {
+  return `${getSpreadsheetUrl(spreadsheetId)}#gid=1`;
+}
+
 export async function findSpreadsheet(token: string): Promise<string | null> {
   const q = `name='${SPREADSHEET_TITLE}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`;
   const params = new URLSearchParams({

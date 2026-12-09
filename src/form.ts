@@ -195,7 +195,8 @@ function renderExtras(
 export function renderDiaryForm(
   container: HTMLElement,
   config: DiaryConfig,
-  draft?: DiaryDraft
+  draft?: DiaryDraft,
+  configSheetUrl?: string
 ): void {
   container.replaceChildren();
 
@@ -257,7 +258,31 @@ export function renderDiaryForm(
   typeSelect.append(addNewOpt);
 
   typeSelect.value = initialType;
-  typeGroup.append(typeLabel, typeSelect);
+
+  const typeRow = document.createElement('div');
+  typeRow.className = 'type-row';
+
+  const editTypesLink = document.createElement('a');
+  editTypesLink.className = 'btn-icon';
+  editTypesLink.dataset.editTypesLink = '1';
+  editTypesLink.target = '_blank';
+  editTypesLink.rel = 'noopener noreferrer';
+  editTypesLink.title = 'Edit types in Google Sheet (Config tab)';
+  editTypesLink.setAttribute('aria-label', 'Edit types in Google Sheet (Config tab)');
+  editTypesLink.innerHTML = `
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+      <path d="m15 5 4 4"/>
+    </svg>
+  `;
+  if (configSheetUrl) {
+    editTypesLink.href = configSheetUrl;
+  } else {
+    editTypesLink.hidden = true;
+  }
+
+  typeRow.append(typeSelect, editTypesLink);
+  typeGroup.append(typeLabel, typeRow);
 
   // 2b. Custom Type input (shown for Other / Add new...)
   const customTypeGroup = document.createElement('div');

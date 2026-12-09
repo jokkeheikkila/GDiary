@@ -8,6 +8,7 @@ import {
   createSpreadsheet,
   fetchConfig,
   findSpreadsheet,
+  getConfigSheetUrl,
   getSpreadsheetUrl,
 } from './sheets';
 import { createThemeToggleButton, initTheme, resetTheme } from './theme';
@@ -150,6 +151,8 @@ async function syncFromSheet(): Promise<void> {
       }
     }
 
+    const configUrl = getConfigSheetUrl(sheetId);
+
     if (sheetLinkEl && sheetBannerEl) {
       sheetLinkEl.href = getSpreadsheetUrl(sheetId);
       sheetBannerEl.hidden = false;
@@ -164,7 +167,13 @@ async function syncFromSheet(): Promise<void> {
         prevConfig && hasNonDefaultDraft(formEl, prevConfig)
           ? readDiaryForm(formEl, prevConfig).draft
           : undefined;
-      renderDiaryForm(fieldsContainerEl, freshConfig, draft);
+      renderDiaryForm(fieldsContainerEl, freshConfig, draft, configUrl);
+    } else if (fieldsContainerEl) {
+      const editLink = fieldsContainerEl.querySelector<HTMLAnchorElement>('[data-edit-types-link]');
+      if (editLink) {
+        editLink.href = configUrl;
+        editLink.hidden = false;
+      }
     }
 
     if (submitBtnEl) {
@@ -229,7 +238,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
       })
     );
 
-    renderDiaryForm(fieldsContainerEl, state.config);
+    renderDiaryForm(fieldsContainerEl, state.config, undefined, getConfigSheetUrl(sheetId));
     setStatus(
       addedNewType
         ? `Diary entry added and "${result.resolvedType}" saved to Config.`
@@ -495,7 +504,12 @@ function renderSignedIn(): void {
   app.append(header, card, footer);
 
   if (state.config) {
-    renderDiaryForm(fieldsContainerEl, state.config);
+    renderDiaryForm(
+      fieldsContainerEl,
+      state.config,
+      undefined,
+      state.spreadsheetId ? getConfigSheetUrl(state.spreadsheetId) : undefined
+    );
     submitBtnEl.disabled = false;
   } else {
     submitBtnEl.disabled = true;
