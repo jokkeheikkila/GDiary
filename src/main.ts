@@ -209,6 +209,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
   setStatus('');
 
   try {
+    const hadValidToken = Boolean(getCachedToken());
     const sheetId = await ensureSpreadsheetId();
     let addedNewType = false;
 
@@ -245,6 +246,11 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
         : 'Diary entry added.',
       'ok'
     );
+
+    // If the token had expired before submit, we just re-authenticated — sync latest Config from Sheet.
+    if (!hadValidToken) {
+      void syncFromSheet();
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       saveSpreadsheetId(null);
@@ -537,10 +543,16 @@ function init(): void {
     if (hasToken) {
       void syncFromSheet();
     }
-    return;
+  } else {
+    renderSignedOut();
   }
 
-  renderSignedOut();
+  // Silently sync Config when returning to the tab (e.g. after editing Config in Google Sheets)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.signedIn && getCachedToken()) {
+      void syncFromSheet();
+    }
+  });
 }
 
 init();
