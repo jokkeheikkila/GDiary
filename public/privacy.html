@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'self'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GDiary — Privacy Policy</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f2eee7;
+        --surface: #f7f4ee;
+        --text: #69665f;
+        --strong: #4d4a44;
+        --muted: #87847d;
+        --border: #dcd6ca;
+        --underline: #a9a59d;
+        --accent: #8b83b5;
+        --accent-strong: #635b8c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font: 15px/1.6 ui-monospace, Menlo, 'SF Mono', Consolas, 'Liberation Mono', monospace;
+        background: var(--bg);
+        color: var(--text);
+      }
+      main {
+        max-width: 66ch;
+        margin: 2rem auto;
+        padding: 1.5rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+      h1 { margin-top: 0; font-size: 1.4rem; color: var(--strong); letter-spacing: -0.02em; }
+      h2 { font-size: 0.85rem; margin-top: 1.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+      p, li { color: var(--text); font-size: 0.92rem; }
+      strong { color: var(--strong); }
+      code { font-family: inherit; color: var(--accent-strong); }
+      .muted { color: var(--muted); font-size: 0.85rem; }
+      a { color: var(--strong); text-decoration: underline; text-decoration-color: var(--underline); text-underline-offset: 0.22em; }
+      a:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>GDiary Privacy Policy</h1>
+      <p class="muted">Last updated: December 2026</p>
+
+      <h2>1. Zero Backend &amp; Zero Data Collection</h2>
+      <p>
+        GDiary is a 100% browser-based static web application. It has no backend server, no database,
+        no analytics, and no tracking cookies. The developer never sees, stores, or transmits your
+        diary entries.
+      </p>
+
+      <h2>2. Google Drive &amp; Sheets Access</h2>
+      <p>
+        GDiary requests only the narrow <code>https://www.googleapis.com/auth/drive.file</code> scope.
+        This allows the app to create and access <strong>only</strong> the <code>GDiary</code> spreadsheet
+        it creates in your own Google Drive. It cannot read or modify any of your other Google Drive files.
+      </p>
+
+      <h2>3. Local Browser Storage</h2>
+      <ul>
+        <li>Your short-lived (~1 hour) Google OAuth access token (<code>gdiary_oauth_token</code>) is cached in your browser's <code>localStorage</code> so page reloads stay signed in, and is cleared when you click <strong>Sign out</strong>.</li>
+        <li>Your spreadsheet ID (<code>gdiary_spreadsheet_id</code>) and cached diary type definitions (<code>gdiary_config_cache_v2</code>) are stored in your browser's <code>localStorage</code> for instant loading.</li>
+        <li>Diary entries are <strong>never</strong> stored in cookies or <code>localStorage</code>; they are sent directly from your browser to your Google Sheet.</li>
+        <li>You can inspect and wipe all local browser data anytime via the in-app <strong>About</strong> dialog.</li>
+      </ul>
+
+      <h2>4. Browser-Enforced Network Lock &amp; Verification</h2>
+      <p>
+        GDiary enforces a strict Content Security Policy (CSP) in your browser that permits network connections
+        <strong>only</strong> to Google's official endpoints (<code>accounts.google.com</code>,
+        <code>www.googleapis.com</code>, and <code>sheets.googleapis.com</code>). You can verify this yourself
+        in your browser's Developer Tools (<code>F12</code> → Network tab) at any time.
+      </p>
+
+      <h2>5. Revoking Access &amp; Contact</h2>
+      <p>
+        You can revoke GDiary's access at any time from your
+        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account Permissions</a>
+        page and delete the <code>GDiary</code> sheet from your Google Drive.
+      </p>
+      <p>
+        Questions? Contact <a href="mailto:gdiary@googlegroups.com">gdiary@googlegroups.com</a>.
+      </p>
+
+      <p><a href="/">← Back to GDiary</a></p>
+    </main>
+  </body>
+</html>
