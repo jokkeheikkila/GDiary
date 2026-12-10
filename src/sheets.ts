@@ -6,6 +6,7 @@ import {
   ENTRIES_SHEET,
   ENTRY_HEADERS,
   SPREADSHEET_TITLE,
+  TYPE_COLOR_NAMES,
   type DiaryConfig,
   type ExtraFieldType,
   type TypeConfig,
@@ -51,11 +52,11 @@ async function apiFetch<T>(url: string, token: string, init?: RequestInit): Prom
 }
 
 export function getSpreadsheetUrl(spreadsheetId: string): string {
-  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit#gid=0`;
 }
 
 export function getConfigSheetUrl(spreadsheetId: string): string {
-  return `${getSpreadsheetUrl(spreadsheetId)}#gid=1`;
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit#gid=1`;
 }
 
 export async function findSpreadsheet(token: string): Promise<string | null> {
@@ -79,12 +80,13 @@ function buildDefaultConfigRows(): string[][] {
   const rows: string[][] = [[...CONFIG_HEADERS]];
   for (const type of DEFAULT_TYPES) {
     if (type.extras.length === 0) {
-      rows.push([type.name, type.isDefault ? 'TRUE' : 'FALSE', '', '', '']);
+      rows.push([type.name, type.isDefault ? 'TRUE' : 'FALSE', type.color ?? '', '', '', '']);
     } else {
       type.extras.forEach((extra, idx) => {
         rows.push([
           type.name,
           idx === 0 && type.isDefault ? 'TRUE' : 'FALSE',
+          idx === 0 ? (type.color ?? '') : '',
           extra.name,
           extra.type,
           extra.options.join(', '),
@@ -110,11 +112,12 @@ function buildAboutRows(): string[][] {
     ['How to Edit the Config Tab', ''],
     ['Type', 'Name of the diary entry type (shown in the Type dropdown).'],
     ['Default', 'Set to TRUE on the one type you want pre-selected by default.'],
+    ['Color', `Optional dot color for the Type chip (${TYPE_COLOR_NAMES.join(', ')} or any #hex color like #ff5500). Leave blank for an automatic color.`],
     ['Extra Name', 'Optional label shown for this type (e.g. "Activity" or "Hours"). Saved in Entries as "<Extra Name>: <value>".'],
     ['Extra Type', 'Input type for Extra: text, number, yes/no, or tags. Leave blank if this type needs no Extra field.'],
     ['Tags list', 'Comma-separated predefined choices used when Extra Type is tags (e.g. "Run, Gym, Walk"). You can also add extra tags when logging an entry.'],
     ['Multiple Extras', 'You can add another row with the same Type name to attach multiple Extra fields to that type.'],
-    ['Other vs Add new', 'In the GDiary app, "Other" enters a temporary one-off type; "Add new..." saves the new type into the Config tab.'],
+    ['+ New type', 'In the GDiary app, "+ New type" saves a new type into the Config tab for future entries.'],
     ['', ''],
     ['Privacy & Access Control', ''],
     ['Permissions', 'GDiary only requests Google\'s minimal drive.file scope — it can only access this single spreadsheet it created.'],
@@ -179,7 +182,7 @@ export async function createSpreadsheet(token: string): Promise<string> {
       valueInputOption: 'USER_ENTERED',
       data: [
         { range: `${ENTRIES_SHEET}!A1:D1`, values: [[...ENTRY_HEADERS]] },
-        { range: `${CONFIG_SHEET}!A1:E${configRows.length}`, values: configRows },
+        { range: `${CONFIG_SHEET}!A1:F${configRows.length}`, values: configRows },
         { range: `${ABOUT_SHEET}!A1:B${aboutRows.length}`, values: aboutRows },
       ],
     }),
@@ -203,7 +206,7 @@ export async function createSpreadsheet(token: string): Promise<string> {
             },
           },
         },
-        // Config dropdowns: Default (col B) and Extra Type (col D)
+        // Config dropdowns: Default (col B), Color (col C), Extra Type (col E)
         {
           setDataValidation: {
             range: {
@@ -229,8 +232,27 @@ export async function createSpreadsheet(token: string): Promise<string> {
               sheetId: 1,
               startRowIndex: 1,
               endRowIndex: 200,
-              startColumnIndex: 3,
-              endColumnIndex: 4,
+              startColumnIndex: 2,
+              endColumnIndex: 3,
+            },
+            rule: {
+              condition: {
+                type: 'ONE_OF_LIST',
+                values: TYPE_COLOR_NAMES.map((c) => ({ userEnteredValue: c })),
+              },
+              showCustomUi: true,
+              strict: false,
+            },
+          },
+        },
+        {
+          setDataValidation: {
+            range: {
+              sheetId: 1,
+              startRowIndex: 1,
+              endRowIndex: 200,
+              startColumnIndex: 4,
+              endColumnIndex: 5,
             },
             rule: {
               condition: {
@@ -252,12 +274,13 @@ export async function createSpreadsheet(token: string): Promise<string> {
         columnWidthRequest(0, 1, 130),
         columnWidthRequest(0, 2, 380),
         columnWidthRequest(0, 3, 260),
-        // Config column widths (Type, Default, Extra Name, Extra Type, Tags list)
+        // Config column widths (Type, Default, Color, Extra Name, Extra Type, Tags list)
         columnWidthRequest(1, 0, 140),
         columnWidthRequest(1, 1, 90),
-        columnWidthRequest(1, 2, 160),
-        columnWidthRequest(1, 3, 120),
-        columnWidthRequest(1, 4, 320),
+        columnWidthRequest(1, 2, 110),
+        columnWidthRequest(1, 3, 160),
+        columnWidthRequest(1, 4, 120),
+        columnWidthRequest(1, 5, 320),
         // About column widths + text wrap + bold section headings
         columnWidthRequest(2, 0, 180),
         columnWidthRequest(2, 1, 620),
@@ -318,7 +341,7 @@ function parseOptions(raw: string | undefined): string[] {
 }
 
 export async function fetchConfig(token: string, spreadsheetId: string): Promise<DiaryConfig> {
-  const range = encodeURIComponent(`${CONFIG_SHEET}!A2:E`);
+  const range = encodeURIComponent(`${CONFIG_SHEET}!A2:F`);
   const data = await apiFetch<{ values?: string[][] }>(
     `${SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values/${range}`,
     token
@@ -348,12 +371,17 @@ export async function fetchConfig(token: string, spreadsheetId: string): Promise
       typeConfig.isDefault = true;
     }
 
-    const extraName = (row[2] ?? '').trim();
+    const colorRaw = (row[2] ?? '').trim();
+    if (colorRaw && !typeConfig.color) {
+      typeConfig.color = colorRaw;
+    }
+
+    const extraName = (row[3] ?? '').trim();
     if (extraName) {
       typeConfig.extras.push({
         name: extraName,
-        type: parseExtraType(row[3]),
-        options: parseOptions(row[4]),
+        type: parseExtraType(row[4]),
+        options: parseOptions(row[5]),
       });
     }
   }
@@ -376,7 +404,7 @@ export async function appendConfigType(
     {
       method: 'POST',
       body: JSON.stringify({
-        values: [[escapeSheetText(typeName), 'FALSE', '', '', '']],
+        values: [[escapeSheetText(typeName), 'FALSE', '', '', '', '']],
       }),
     }
   );

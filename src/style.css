@@ -175,6 +175,8 @@ h1 {
 }
 
 input[type='text'],
+input[type='date'],
+input[type='time'],
 input[type='datetime-local'],
 input[type='number'],
 select,
@@ -264,51 +266,140 @@ textarea:focus {
   outline-offset: 2px;
 }
 
-.tag-add-row {
+.field-header {
   display: flex;
-  gap: 0.45rem;
-  margin-top: 0.2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.tag-add-row input {
-  flex: 1;
+.datetime-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.55rem;
 }
 
-.type-row {
+.datetime-row input[type='time'] {
+  width: auto;
+  min-width: 7.2rem;
+}
+
+.type-chip-group {
   display: flex;
-  align-items: stretch;
+  flex-wrap: wrap;
   gap: 0.45rem;
 }
 
-.type-row select {
-  flex: 1;
-  min-width: 0;
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  padding: 0.36rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--b02);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.btn-icon {
+.type-chip:hover {
+  background: var(--bg2);
+  border-color: var(--b1);
+}
+
+.type-chip[aria-checked='true'] {
+  background: color-mix(in srgb, var(--vio) 20%, var(--bg));
+  border-color: var(--vio);
+  color: var(--b02);
+  font-weight: 600;
+}
+
+.type-chip:focus-visible {
+  outline: 2px solid var(--vio);
+  outline-offset: 2px;
+}
+
+.type-dot {
+  width: 0.46rem;
+  height: 0.46rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.type-chip-add {
+  border-style: dashed;
+  border-color: var(--b1);
+  color: var(--b0);
+  background: transparent;
+}
+
+.type-chip-add:hover {
+  color: var(--b02);
+  border-color: var(--vio);
+  background: var(--bg);
+}
+
+.type-chip-add[aria-checked='true'] {
+  border-style: solid;
+}
+
+.btn-icon-inline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 2.55rem;
+  width: 1.65rem;
+  height: 1.65rem;
   color: var(--b0);
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   text-decoration: none;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.btn-icon:hover,
-.btn-icon:focus-visible {
+.btn-icon-inline:hover,
+.btn-icon-inline:focus-visible {
   background: var(--bg2);
-  border-color: var(--vio);
+  border-color: var(--line);
   color: var(--vio2);
 }
 
-.btn-icon:focus-visible {
-  outline: 2px solid var(--vio);
-  outline-offset: -1px;
+.chip-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 0.86rem;
+  padding: 0.32rem 0.75rem;
+  border: 1px dashed var(--b1);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--b0);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.chip-add-btn:hover,
+.chip-add-btn:focus-visible {
+  background: var(--bg);
+  border-color: var(--vio);
+  color: var(--b02);
+}
+
+.tag-add-row {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.tag-add-row input {
+  flex: 1;
 }
 
 .btn {
@@ -336,6 +427,13 @@ textarea:focus {
 .btn-primary:hover:not(:disabled) {
   background: var(--vio);
   border-color: var(--vio);
+}
+
+.btn-primary.btn-saved,
+.btn-primary.btn-saved:hover:not(:disabled) {
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+  color: var(--ok-text);
 }
 
 .btn-secondary {

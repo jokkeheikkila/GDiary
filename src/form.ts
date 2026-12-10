@@ -1,11 +1,29 @@
 import {
   TYPE_ADD_NEW,
-  TYPE_OTHER,
+  TYPE_COLOR_PALETTE,
   type DiaryConfig,
   type DiaryDraft,
   type ExtraConfig,
   type TypeConfig,
 } from './types';
+
+const FALLBACK_DOT_COLORS = Object.values(TYPE_COLOR_PALETTE);
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function resolveTypeDotColor(type: TypeConfig, index: number): string {
+  const raw = type.color?.trim();
+  if (raw) {
+    const named = TYPE_COLOR_PALETTE[raw.toLowerCase()];
+    if (named) return named;
+    if (HEX_COLOR_RE.test(raw)) return raw;
+  }
+  const lower = type.name.toLowerCase();
+  if (lower === 'general') return TYPE_COLOR_PALETTE.slate;
+  if (lower === 'sport') return TYPE_COLOR_PALETTE.green;
+  if (lower === 'work') return TYPE_COLOR_PALETTE.blue;
+  if (lower === 'health') return TYPE_COLOR_PALETTE.orange;
+  return FALLBACK_DOT_COLORS[index % FALLBACK_DOT_COLORS.length];
+}
 
 export function localNowInput(): string {
   const now = new Date();
@@ -13,9 +31,20 @@ export function localNowInput(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
+function splitTimestamp(ts: string): { date: string; time: string } {
+  const fallback = localNowInput();
+  const normalized = (ts || fallback).replace(' ', 'T');
+  const [datePart, timePart] = normalized.split('T');
+  const [fallbackDate, fallbackTime] = fallback.split('T');
+  return {
+    date: datePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : fallbackDate,
+    time: timePart && /^\d{2}:\d{2}/.test(timePart) ? timePart.slice(0, 5) : fallbackTime,
+  };
+}
+
 export function getDefaultTypeName(config: DiaryConfig): string {
   const explicit = config.types.find((t) => t.isDefault);
-  return explicit?.name ?? config.types[0]?.name ?? TYPE_OTHER;
+  return explicit?.name ?? config.types[0]?.name ?? TYPE_ADD_NEW;
 }
 
 function findTypeConfig(config: DiaryConfig, selectedType: string): TypeConfig | undefined {
@@ -91,13 +120,19 @@ function renderExtras(
         chips.append(createTagChip(name, opt, selectedSet.has(opt)));
       }
 
+      const addTagBtn = document.createElement('button');
+      addTagBtn.type = 'button';
+      addTagBtn.className = 'chip-add-btn';
+      addTagBtn.textContent = '+ tag';
+
       const addRow = document.createElement('div');
       addRow.className = 'tag-add-row';
+      addRow.hidden = true;
 
       const addInput = document.createElement('input');
       addInput.type = 'text';
       addInput.name = `${name}_custom`;
-      addInput.placeholder = 'Add tag...';
+      addInput.placeholder = 'New tag...';
       addInput.maxLength = 100;
 
       const addBtn = document.createElement('button');
@@ -107,7 +142,11 @@ function renderExtras(
 
       const commitCustomTags = () => {
         const raw = addInput.value.trim();
-        if (!raw) return;
+        if (!raw) {
+          addRow.hidden = true;
+          addTagBtn.hidden = false;
+          return;
+        }
 
         const parts = raw
           .split(',')
@@ -122,22 +161,34 @@ function renderExtras(
           if (existing) {
             existing.checked = true;
           } else {
-            chips.append(createTagChip(name, tag, true));
+            chips.insertBefore(createTagChip(name, tag, true), addTagBtn);
           }
         }
 
         addInput.value = '';
-        addInput.focus();
+        addRow.hidden = true;
+        addTagBtn.hidden = false;
       };
+
+      addTagBtn.addEventListener('click', () => {
+        addTagBtn.hidden = true;
+        addRow.hidden = false;
+        addInput.focus();
+      });
 
       addBtn.addEventListener('click', commitCustomTags);
       addInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
           commitCustomTags();
+        } else if (e.key === 'Escape') {
+          addInput.value = '';
+          addRow.hidden = true;
+          addTagBtn.hidden = false;
         }
       });
 
+      chips.append(addTagBtn);
       addRow.append(addInput, addBtn);
       group.append(chips, addRow);
     } else if (extra.type === 'yes/no') {
@@ -201,76 +252,68 @@ export function renderDiaryForm(
   container.replaceChildren();
 
   const defaultType = getDefaultTypeName(config);
-  const initialTimestamp = draft?.timestamp || localNowInput();
+  const { date: initialDate, time: initialTime } = splitTimestamp(draft?.timestamp || localNowInput());
   const hasDraftType =
     draft?.selectedType &&
-    (draft.selectedType === TYPE_OTHER ||
-      draft.selectedType === TYPE_ADD_NEW ||
+    (draft.selectedType === TYPE_ADD_NEW ||
       config.types.some((t) => t.name === draft.selectedType));
   const initialType = hasDraftType ? draft!.selectedType : defaultType;
 
-  // 1. Timestamp (editable, defaults to current local date & time)
+  // 1. Date & Time (separate side-by-side inputs)
   const timeGroup = document.createElement('div');
   timeGroup.className = 'field';
   const timeLabel = document.createElement('label');
   timeLabel.className = 'field-label';
-  timeLabel.htmlFor = 'gdiary-timestamp';
+  timeLabel.htmlFor = 'gdiary-date';
   timeLabel.textContent = 'Date';
+
+  const datetimeRow = document.createElement('div');
+  datetimeRow.className = 'datetime-row';
+
+  const dateInput = document.createElement('input');
+  dateInput.type = 'date';
+  dateInput.id = 'gdiary-date';
+  dateInput.name = 'entryDate';
+  dateInput.value = initialDate;
+  dateInput.required = true;
+  dateInput.addEventListener('change', () => {
+    dateInput.dataset.dirty = '1';
+  });
+
   const timeInput = document.createElement('input');
-  timeInput.type = 'datetime-local';
-  timeInput.id = 'gdiary-timestamp';
-  timeInput.name = 'timestamp';
-  timeInput.value = initialTimestamp;
+  timeInput.type = 'time';
+  timeInput.id = 'gdiary-time';
+  timeInput.name = 'entryTime';
+  timeInput.value = initialTime;
   timeInput.required = true;
+  timeInput.setAttribute('aria-label', 'Time');
   timeInput.addEventListener('change', () => {
     timeInput.dataset.dirty = '1';
   });
-  timeGroup.append(timeLabel, timeInput);
 
-  // 2. Type (mandatory)
+  datetimeRow.append(dateInput, timeInput);
+  timeGroup.append(timeLabel, datetimeRow);
+
+  // 2. Type (colored pill chips + "+ New type" dashed pill)
   const typeGroup = document.createElement('div');
   typeGroup.className = 'field';
-  const typeLabel = document.createElement('label');
+
+  const typeHeader = document.createElement('div');
+  typeHeader.className = 'field-header';
+
+  const typeLabel = document.createElement('span');
   typeLabel.className = 'field-label';
-  typeLabel.htmlFor = 'gdiary-type';
   typeLabel.textContent = 'Type';
 
-  const typeSelect = document.createElement('select');
-  typeSelect.id = 'gdiary-type';
-  typeSelect.name = 'typeSelect';
-  typeSelect.required = true;
-
-  for (const t of config.types) {
-    const opt = document.createElement('option');
-    opt.value = t.name;
-    opt.textContent = t.name;
-    typeSelect.append(opt);
-  }
-
-  const otherOpt = document.createElement('option');
-  otherOpt.value = TYPE_OTHER;
-  otherOpt.textContent = 'Other...';
-  typeSelect.append(otherOpt);
-
-  const addNewOpt = document.createElement('option');
-  addNewOpt.value = TYPE_ADD_NEW;
-  addNewOpt.textContent = 'Add new...';
-  typeSelect.append(addNewOpt);
-
-  typeSelect.value = initialType;
-
-  const typeRow = document.createElement('div');
-  typeRow.className = 'type-row';
-
   const editTypesLink = document.createElement('a');
-  editTypesLink.className = 'btn-icon';
+  editTypesLink.className = 'btn-icon-inline';
   editTypesLink.dataset.editTypesLink = '1';
   editTypesLink.target = '_blank';
   editTypesLink.rel = 'noopener noreferrer';
   editTypesLink.title = 'Edit types in Google Sheet (Config tab)';
   editTypesLink.setAttribute('aria-label', 'Edit types in Google Sheet (Config tab)');
   editTypesLink.innerHTML = `
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
       <path d="m15 5 4 4"/>
     </svg>
@@ -281,10 +324,53 @@ export function renderDiaryForm(
     editTypesLink.hidden = true;
   }
 
-  typeRow.append(typeSelect, editTypesLink);
-  typeGroup.append(typeLabel, typeRow);
+  typeHeader.append(typeLabel, editTypesLink);
 
-  // 2b. Custom Type input (shown for Other / Add new...)
+  const selectedTypeInput = document.createElement('input');
+  selectedTypeInput.type = 'hidden';
+  selectedTypeInput.name = 'typeSelect';
+  selectedTypeInput.value = initialType;
+
+  const typeChips = document.createElement('div');
+  typeChips.className = 'type-chip-group';
+  typeChips.setAttribute('role', 'radiogroup');
+  typeChips.setAttribute('aria-label', 'Type');
+
+  const typeButtons: HTMLButtonElement[] = [];
+
+  config.types.forEach((t, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'type-chip';
+    btn.dataset.typeValue = t.name;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(initialType === t.name));
+
+    const dot = document.createElement('span');
+    dot.className = 'type-dot';
+    dot.style.backgroundColor = resolveTypeDotColor(t, idx);
+
+    const text = document.createElement('span');
+    text.textContent = t.name;
+
+    btn.append(dot, text);
+    typeButtons.push(btn);
+    typeChips.append(btn);
+  });
+
+  const newTypeBtn = document.createElement('button');
+  newTypeBtn.type = 'button';
+  newTypeBtn.className = 'type-chip type-chip-add';
+  newTypeBtn.dataset.typeValue = TYPE_ADD_NEW;
+  newTypeBtn.setAttribute('role', 'radio');
+  newTypeBtn.setAttribute('aria-checked', String(initialType === TYPE_ADD_NEW));
+  newTypeBtn.textContent = '+ New type';
+  typeButtons.push(newTypeBtn);
+  typeChips.append(newTypeBtn);
+
+  typeGroup.append(typeHeader, selectedTypeInput, typeChips);
+
+  // 2b. Custom Type input (shown when "+ New type" is selected)
   const customTypeGroup = document.createElement('div');
   customTypeGroup.className = 'field';
   const customTypeLabel = document.createElement('label');
@@ -303,19 +389,17 @@ export function renderDiaryForm(
   extraContainer.className = 'fields extra-fields';
 
   const updateTypeDependents = (preserveExtras?: Record<string, string>) => {
-    const sel = typeSelect.value;
-    const isCustom = sel === TYPE_OTHER || sel === TYPE_ADD_NEW;
-    customTypeGroup.hidden = !isCustom;
-    customTypeInput.required = isCustom;
+    const sel = selectedTypeInput.value;
+    const isNewType = sel === TYPE_ADD_NEW;
 
-    if (sel === TYPE_OTHER) {
-      customTypeLabel.textContent = 'Other type (temporary) ';
-      const star = document.createElement('span');
-      star.className = 'req';
-      star.textContent = '*';
-      customTypeLabel.append(star);
-      customTypeInput.placeholder = 'One-off type (not added to Config)';
-    } else if (sel === TYPE_ADD_NEW) {
+    for (const btn of typeButtons) {
+      btn.setAttribute('aria-checked', String(btn.dataset.typeValue === sel));
+    }
+
+    customTypeGroup.hidden = !isNewType;
+    customTypeInput.required = isNewType;
+
+    if (isNewType) {
       customTypeLabel.textContent = 'New type name ';
       const star = document.createElement('span');
       star.className = 'req';
@@ -330,12 +414,17 @@ export function renderDiaryForm(
     renderExtras(extraContainer, typeCfg?.extras ?? [], preserveExtras);
   };
 
-  typeSelect.addEventListener('change', () => {
-    updateTypeDependents();
-    if (typeSelect.value === TYPE_OTHER || typeSelect.value === TYPE_ADD_NEW) {
-      customTypeInput.focus();
-    }
-  });
+  for (const btn of typeButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.typeValue ?? defaultType;
+      if (selectedTypeInput.value === next) return;
+      selectedTypeInput.value = next;
+      updateTypeDependents();
+      if (next === TYPE_ADD_NEW) {
+        customTypeInput.focus();
+      }
+    });
+  }
 
   updateTypeDependents(draft?.extraValues);
 
@@ -351,6 +440,7 @@ export function renderDiaryForm(
   textArea.name = 'diaryText';
   textArea.rows = 4;
   textArea.maxLength = 40000;
+  textArea.placeholder = 'What happened?';
   textArea.value = draft?.text ?? '';
   textGroup.append(textLabel, textArea);
 
@@ -366,17 +456,21 @@ export interface ReadDiaryResult {
 }
 
 export function readDiaryForm(form: HTMLFormElement, config: DiaryConfig): ReadDiaryResult {
-  const timeEl = form.querySelector<HTMLInputElement>('[name="timestamp"]');
-  const typeEl = form.querySelector<HTMLSelectElement>('[name="typeSelect"]');
+  const dateEl = form.querySelector<HTMLInputElement>('[name="entryDate"]');
+  const timeEl = form.querySelector<HTMLInputElement>('[name="entryTime"]');
+  const typeEl = form.querySelector<HTMLInputElement>('[name="typeSelect"]');
   const customTypeEl = form.querySelector<HTMLInputElement>('[name="customType"]');
   const textEl = form.querySelector<HTMLTextAreaElement>('[name="diaryText"]');
 
-  const timestamp = timeEl?.value.trim() || localNowInput();
+  const fallback = splitTimestamp(localNowInput());
+  const dateVal = dateEl?.value.trim() || fallback.date;
+  const timeVal = timeEl?.value.trim() || fallback.time;
+  const timestamp = `${dateVal}T${timeVal}`;
+
   const selectedType = typeEl?.value ?? '';
   const customType = customTypeEl?.value.trim() ?? '';
   const text = textEl?.value ?? '';
 
-  const isOther = selectedType === TYPE_OTHER;
   const isAddNew = selectedType === TYPE_ADD_NEW;
 
   let resolvedType = selectedType;
@@ -384,10 +478,10 @@ export function readDiaryForm(form: HTMLFormElement, config: DiaryConfig): ReadD
 
   if (!selectedType) {
     error = 'Please select a Type.';
-  } else if (isOther || isAddNew) {
+  } else if (isAddNew) {
     resolvedType = customType;
     if (!resolvedType) {
-      error = isAddNew ? 'Please enter a name for the new Type.' : 'Please enter the Other Type.';
+      error = 'Please enter a name for the new Type.';
     }
   }
 
@@ -451,9 +545,11 @@ export function readDiaryForm(form: HTMLFormElement, config: DiaryConfig): ReadD
 
 export function hasNonDefaultDraft(form: HTMLFormElement, config: DiaryConfig): boolean {
   const { draft } = readDiaryForm(form, config);
-  const timeEl = form.querySelector<HTMLInputElement>('[name="timestamp"]');
+  const dateEl = form.querySelector<HTMLInputElement>('[name="entryDate"]');
+  const timeEl = form.querySelector<HTMLInputElement>('[name="entryTime"]');
   const defaultType = getDefaultTypeName(config);
   return (
+    dateEl?.dataset.dirty === '1' ||
     timeEl?.dataset.dirty === '1' ||
     draft.selectedType !== defaultType ||
     draft.customType.length > 0 ||

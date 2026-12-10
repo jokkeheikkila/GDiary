@@ -41,6 +41,7 @@ const app = document.getElementById('app') as HTMLElement;
 
 let statusEl: HTMLParagraphElement | null = null;
 let statusTimer: number | null = null;
+let savedBtnTimer: number | null = null;
 let formEl: HTMLFormElement | null = null;
 let fieldsContainerEl: HTMLDivElement | null = null;
 let submitBtnEl: HTMLButtonElement | null = null;
@@ -202,16 +203,21 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
   }
 
   state.busy = true;
+  if (savedBtnTimer !== null) {
+    window.clearTimeout(savedBtnTimer);
+    savedBtnTimer = null;
+  }
   if (submitBtnEl) {
     submitBtnEl.disabled = true;
+    submitBtnEl.classList.remove('btn-saved');
     submitBtnEl.textContent = 'Saving...';
   }
   setStatus('');
 
+  let savedOk = false;
   try {
     const hadValidToken = Boolean(getCachedToken());
     const sheetId = await ensureSpreadsheetId();
-    let addedNewType = false;
 
     if (result.isAddNew) {
       const exists = state.config.types.some(
@@ -226,7 +232,6 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
           ],
         };
         saveCachedConfig(updatedConfig);
-        addedNewType = true;
       }
     }
 
@@ -239,13 +244,20 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
       })
     );
 
+    savedOk = true;
     renderDiaryForm(fieldsContainerEl, state.config, undefined, getConfigSheetUrl(sheetId));
-    setStatus(
-      addedNewType
-        ? `Diary entry added and "${result.resolvedType}" saved to Config.`
-        : 'Diary entry added.',
-      'ok'
-    );
+
+    if (submitBtnEl) {
+      submitBtnEl.classList.add('btn-saved');
+      submitBtnEl.textContent = '✓ Saved';
+      savedBtnTimer = window.setTimeout(() => {
+        if (submitBtnEl && !state.busy) {
+          submitBtnEl.classList.remove('btn-saved');
+          submitBtnEl.textContent = 'Add Entry';
+        }
+        savedBtnTimer = null;
+      }, 1500);
+    }
 
     // If the token had expired before submit, we just re-authenticated — sync latest Config from Sheet.
     if (!hadValidToken) {
@@ -263,7 +275,10 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
     state.busy = false;
     if (submitBtnEl) {
       submitBtnEl.disabled = false;
-      submitBtnEl.textContent = 'Add Entry';
+      if (!savedOk) {
+        submitBtnEl.classList.remove('btn-saved');
+        submitBtnEl.textContent = 'Add Entry';
+      }
     }
   }
 }
