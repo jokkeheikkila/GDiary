@@ -247,7 +247,8 @@ export function renderDiaryForm(
   container: HTMLElement,
   config: DiaryConfig,
   draft?: DiaryDraft,
-  configSheetUrl?: string
+  configSheetUrl?: string,
+  onRefreshTypes?: () => void
 ): void {
   container.replaceChildren();
 
@@ -305,6 +306,29 @@ export function renderDiaryForm(
   typeLabel.className = 'field-label';
   typeLabel.textContent = 'Type';
 
+  const typeActions = document.createElement('div');
+  typeActions.className = 'field-header-actions';
+
+  const refreshTypesBtn = document.createElement('button');
+  refreshTypesBtn.type = 'button';
+  refreshTypesBtn.className = 'btn-icon-inline';
+  refreshTypesBtn.dataset.refreshTypesBtn = '1';
+  refreshTypesBtn.title = 'Refresh types from Google Sheet';
+  refreshTypesBtn.setAttribute('aria-label', 'Refresh types from Google Sheet');
+  refreshTypesBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 3v5h5"/>
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+      <path d="M16 16h5v5"/>
+    </svg>
+  `;
+  if (onRefreshTypes) {
+    refreshTypesBtn.addEventListener('click', onRefreshTypes);
+  } else {
+    refreshTypesBtn.hidden = true;
+  }
+
   const editTypesLink = document.createElement('a');
   editTypesLink.className = 'btn-icon-inline';
   editTypesLink.dataset.editTypesLink = '1';
@@ -324,7 +348,8 @@ export function renderDiaryForm(
     editTypesLink.hidden = true;
   }
 
-  typeHeader.append(typeLabel, editTypesLink);
+  typeActions.append(refreshTypesBtn, editTypesLink);
+  typeHeader.append(typeLabel, typeActions);
 
   const selectedTypeInput = document.createElement('input');
   selectedTypeInput.type = 'hidden';

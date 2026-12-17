@@ -131,9 +131,20 @@ function configsEqual(a: DiaryConfig | null, b: DiaryConfig): boolean {
   return JSON.stringify(a.types) === JSON.stringify(b.types);
 }
 
-async function syncFromSheet(): Promise<void> {
+function setRefreshButtonBusy(busy: boolean): void {
+  const btn = fieldsContainerEl?.querySelector<HTMLButtonElement>('[data-refresh-types-btn]');
+  if (!btn) return;
+  btn.disabled = busy;
+  btn.classList.toggle('is-spinning', busy);
+}
+
+async function syncFromSheet(manual = false): Promise<void> {
   if (state.syncing) return;
   state.syncing = true;
+  if (manual) {
+    setRefreshButtonBusy(true);
+    setStatus('Refreshing types...');
+  }
 
   try {
     let sheetId = await ensureSpreadsheetId();
@@ -168,7 +179,7 @@ async function syncFromSheet(): Promise<void> {
         prevConfig && hasNonDefaultDraft(formEl, prevConfig)
           ? readDiaryForm(formEl, prevConfig).draft
           : undefined;
-      renderDiaryForm(fieldsContainerEl, freshConfig, draft, configUrl);
+      renderDiaryForm(fieldsContainerEl, freshConfig, draft, configUrl, handleRefreshTypes);
     } else if (fieldsContainerEl) {
       const editLink = fieldsContainerEl.querySelector<HTMLAnchorElement>('[data-edit-types-link]');
       if (editLink) {
@@ -181,7 +192,9 @@ async function syncFromSheet(): Promise<void> {
       submitBtnEl.disabled = false;
     }
 
-    if (statusEl?.classList.contains('status-neutral')) {
+    if (manual) {
+      setStatus(changed ? 'Types updated.' : 'Types are up to date.', 'ok');
+    } else if (statusEl?.classList.contains('status-neutral')) {
       setStatus('');
     }
   } catch (err) {
@@ -189,7 +202,12 @@ async function syncFromSheet(): Promise<void> {
     setStatus(message, 'error');
   } finally {
     state.syncing = false;
+    setRefreshButtonBusy(false);
   }
+}
+
+function handleRefreshTypes(): void {
+  void syncFromSheet(true);
 }
 
 async function handleSubmit(event: SubmitEvent): Promise<void> {
@@ -245,7 +263,13 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
     );
 
     savedOk = true;
-    renderDiaryForm(fieldsContainerEl, state.config, undefined, getConfigSheetUrl(sheetId));
+    renderDiaryForm(
+      fieldsContainerEl,
+      state.config,
+      undefined,
+      getConfigSheetUrl(sheetId),
+      handleRefreshTypes
+    );
 
     if (submitBtnEl) {
       submitBtnEl.classList.add('btn-saved');
@@ -529,7 +553,8 @@ function renderSignedIn(): void {
       fieldsContainerEl,
       state.config,
       undefined,
-      state.spreadsheetId ? getConfigSheetUrl(state.spreadsheetId) : undefined
+      state.spreadsheetId ? getConfigSheetUrl(state.spreadsheetId) : undefined,
+      handleRefreshTypes
     );
     submitBtnEl.disabled = false;
   } else {
