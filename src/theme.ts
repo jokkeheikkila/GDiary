@@ -64,10 +64,10 @@ function updateToggleButton(btn: HTMLButtonElement): void {
   btn.title = isDark ? 'Switch to light theme' : 'Switch to dark theme';
 }
 
-export function createThemeToggleButton(): HTMLButtonElement {
+export function createThemeToggleButton(className = 'btn-link'): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'btn-ghost';
+  btn.className = className;
   updateToggleButton(btn);
   btn.addEventListener('click', () => {
     toggleTheme();

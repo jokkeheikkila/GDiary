@@ -1,5 +1,13 @@
 import './style.css';
-import { clearToken, getCachedToken, getValidToken, requestToken, signOut } from './auth';
+import {
+  clearToken,
+  getCachedToken,
+  getLoginHint,
+  getValidToken,
+  requestToken,
+  setLoginHint,
+  signOut,
+} from './auth';
 import { hasNonDefaultDraft, readDiaryForm, renderDiaryForm } from './form';
 import {
   ApiError,
@@ -7,6 +15,7 @@ import {
   appendEntry,
   createSpreadsheet,
   fetchConfig,
+  fetchUserEmail,
   findSpreadsheet,
   getConfigSheetUrl,
   getSpreadsheetUrl,
@@ -97,6 +106,15 @@ function setStatus(message: string, tone: 'neutral' | 'ok' | 'error' = 'neutral'
   }
 }
 
+function refreshLoginHint(token: string, force = false): void {
+  if (!force && getLoginHint()) return;
+  void fetchUserEmail(token).then((email) => {
+    if (email) {
+      setLoginHint(email);
+    }
+  });
+}
+
 async function withAuthRetry<T>(fn: (token: string) => Promise<T>): Promise<T> {
   const token = await getValidToken(CLIENT_ID);
   try {
@@ -104,7 +122,7 @@ async function withAuthRetry<T>(fn: (token: string) => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       clearToken();
-      const freshToken = await requestToken(CLIENT_ID, '');
+      const freshToken = await requestToken(CLIENT_ID, '', { useLoginHint: true });
       return fn(freshToken);
     }
     throw err;
@@ -148,6 +166,10 @@ async function syncFromSheet(manual = false): Promise<void> {
 
   try {
     let sheetId = await ensureSpreadsheetId();
+    const activeToken = getCachedToken();
+    if (activeToken) {
+      refreshLoginHint(activeToken);
+    }
     let freshConfig: DiaryConfig;
 
     try {
@@ -310,7 +332,8 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 async function handleSignIn(): Promise<void> {
   setStatus('Signing in...');
   try {
-    await requestToken(CLIENT_ID, '');
+    const token = await requestToken(CLIENT_ID, '');
+    refreshLoginHint(token, true);
     localStorage.setItem(STORAGE_RETURNING, '1');
     state.signedIn = true;
     renderSignedIn();
@@ -359,24 +382,6 @@ function renderMissingConfig(): void {
   `;
 }
 
-function createBrandRow(size: number): HTMLDivElement {
-  const brand = document.createElement('div');
-  brand.className = 'brand-row';
-
-  const logo = document.createElement('img');
-  logo.src = '/icon.svg';
-  logo.alt = '';
-  logo.width = size;
-  logo.height = size;
-  logo.className = 'brand-logo';
-
-  const title = document.createElement('h1');
-  title.textContent = 'GDiary';
-
-  brand.append(logo, title);
-  return brand;
-}
-
 function renderSignedOut(): void {
   app.replaceChildren();
   formEl = null;
@@ -387,10 +392,6 @@ function renderSignedOut(): void {
 
   const card = document.createElement('section');
   card.className = 'card auth-card';
-
-  const authHeader = document.createElement('div');
-  authHeader.className = 'auth-header';
-  authHeader.append(createBrandRow(36), createThemeToggleButton());
 
   const subtitle = document.createElement('p');
   subtitle.className = 'subtitle';
@@ -420,7 +421,7 @@ function renderSignedOut(): void {
   statusEl.className = 'status';
   statusEl.hidden = true;
 
-  card.append(authHeader, subtitle, note, btn);
+  card.append(subtitle, note, btn);
 
   const footer = document.createElement('div');
   footer.className = 'auth-footer';
@@ -442,7 +443,7 @@ function renderSignedOut(): void {
   privacyLink.href = '/privacy.html';
   privacyLink.textContent = 'Privacy Policy';
 
-  footer.append(aboutBtn, storageBtn, privacyLink);
+  footer.append(aboutBtn, storageBtn, privacyLink, createThemeToggleButton());
 
   card.append(statusEl, footer);
   app.append(card);
@@ -450,23 +451,6 @@ function renderSignedOut(): void {
 
 function renderSignedIn(): void {
   app.replaceChildren();
-
-  const header = document.createElement('header');
-  header.className = 'topbar';
-
-  const brand = createBrandRow(36);
-
-  const tools = document.createElement('div');
-  tools.className = 'topbar-actions';
-
-  const signOutBtn = document.createElement('button');
-  signOutBtn.type = 'button';
-  signOutBtn.className = 'btn-ghost';
-  signOutBtn.textContent = 'Sign out';
-  signOutBtn.addEventListener('click', handleSignOut);
-
-  tools.append(createThemeToggleButton(), signOutBtn);
-  header.append(brand, tools);
 
   const card = document.createElement('section');
   card.className = 'card';
@@ -545,8 +529,14 @@ function renderSignedIn(): void {
   storageBtn.textContent = 'CSP & Storage';
   storageBtn.addEventListener('click', showStorageDialog);
 
-  footer.append(aboutBtn, storageBtn);
-  app.append(header, card, footer);
+  const signOutBtn = document.createElement('button');
+  signOutBtn.type = 'button';
+  signOutBtn.className = 'btn-link';
+  signOutBtn.textContent = 'Sign out';
+  signOutBtn.addEventListener('click', handleSignOut);
+
+  footer.append(aboutBtn, storageBtn, createThemeToggleButton(), signOutBtn);
+  app.append(card, footer);
 
   if (state.config) {
     renderDiaryForm(

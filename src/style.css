@@ -73,19 +73,14 @@ body {
   padding: 2.25rem 2ch 3rem;
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 1rem;
-  margin-bottom: 1.4rem;
-  border-bottom: 1px solid var(--line);
-}
-
 .brand-row {
   display: flex;
   align-items: center;
   gap: 0.7rem;
+}
+
+.about-brand {
+  margin-bottom: 0.75rem;
 }
 
 .brand-logo {
@@ -102,11 +97,6 @@ h1 {
   color: var(--b02);
 }
 
-.topbar-actions {
-  display: flex;
-  gap: 0.35rem;
-}
-
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -121,14 +111,6 @@ h1 {
   flex-direction: column;
   gap: 1rem;
   align-items: flex-start;
-}
-
-.auth-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 0.75rem;
 }
 
 .subtitle,

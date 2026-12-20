@@ -2,6 +2,9 @@ const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const GIS_LOAD_TIMEOUT_MS = 10_000;
 const TOKEN_EXPIRY_BUFFER_MS = 60_000;
 const STORAGE_TOKEN_KEY = 'gdiary_oauth_token';
+// Experimental: cached email passed as GIS `login_hint` on automatic token refreshes
+// to skip the account picker. Remove if it causes stale-session or account-switching issues.
+export const STORAGE_LOGIN_HINT_KEY = 'gdiary_login_hint';
 
 interface PendingRequest {
   resolve: (token: string) => void;
@@ -125,6 +128,27 @@ export function getTokenRemainingMinutes(): number {
   return Math.max(1, Math.round((expiresAt - Date.now()) / 60_000));
 }
 
+export function getLoginHint(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_LOGIN_HINT_KEY)?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLoginHint(email: string | null): void {
+  try {
+    const trimmed = email?.trim();
+    if (trimmed) {
+      localStorage.setItem(STORAGE_LOGIN_HINT_KEY, trimmed);
+    } else {
+      localStorage.removeItem(STORAGE_LOGIN_HINT_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function clearToken(): void {
   accessToken = null;
   expiresAt = 0;
@@ -137,7 +161,8 @@ export function clearToken(): void {
 
 export async function requestToken(
   clientId: string,
-  prompt: '' | 'consent' | 'select_account' = ''
+  prompt: '' | 'consent' | 'select_account' = '',
+  options?: { useLoginHint?: boolean }
 ): Promise<string> {
   const client = await getTokenClient(clientId);
 
@@ -145,21 +170,28 @@ export async function requestToken(
     throw new Error('Authentication is already in progress.');
   }
 
+  const loginHint = options?.useLoginHint ? getLoginHint() : null;
+
   return new Promise<string>((resolve, reject) => {
     pending = { resolve, reject };
-    client.requestAccessToken({ prompt });
+    const config: google.accounts.oauth2.OverridableTokenClientConfig = { prompt };
+    if (loginHint) {
+      config.login_hint = loginHint;
+    }
+    client.requestAccessToken(config);
   });
 }
 
 export async function getValidToken(clientId: string): Promise<string> {
   const cached = getCachedToken();
   if (cached) return cached;
-  return requestToken(clientId, '');
+  return requestToken(clientId, '', { useLoginHint: true });
 }
 
 export function signOut(): void {
   const token = accessToken;
   clearToken();
+  setLoginHint(null);
   if (token && window.google?.accounts?.oauth2) {
     window.google.accounts.oauth2.revoke(token, () => {});
   }

@@ -66,7 +66,7 @@
       <h2>3. Local Browser Storage</h2>
       <ul>
         <li>Your short-lived (~1 hour) Google OAuth access token (<code>gdiary_oauth_token</code>) is cached in your browser's <code>localStorage</code> so page reloads stay signed in, and is cleared when you click <strong>Sign out</strong>.</li>
-        <li>Your spreadsheet ID (<code>gdiary_spreadsheet_id</code>), cached diary type definitions (<code>gdiary_config_cache_v2</code>), and optional light/dark theme preference (<code>gdiary_theme</code>) are stored in your browser's <code>localStorage</code> for instant loading.</li>
+        <li>Your spreadsheet ID (<code>gdiary_spreadsheet_id</code>), cached diary type definitions (<code>gdiary_config_cache_v2</code>), Google account email hint (<code>gdiary_login_hint</code>, cleared on sign-out), and optional light/dark theme preference (<code>gdiary_theme</code>) are stored in your browser's <code>localStorage</code> for instant loading.</li>
         <li>Diary entries are <strong>never</strong> stored in cookies or <code>localStorage</code>; they are sent directly from your browser to your Google Sheet.</li>
         <li>You can inspect and wipe all local browser data anytime via the in-app <strong>About</strong> dialog.</li>
       </ul>

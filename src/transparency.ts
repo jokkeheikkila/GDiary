@@ -1,4 +1,4 @@
-import { getCachedToken, getTokenRemainingMinutes } from './auth';
+import { getCachedToken, getLoginHint, getTokenRemainingMinutes } from './auth';
 import { STORAGE_THEME_KEY } from './theme';
 
 export interface StorageDialogOptions {
@@ -55,15 +55,31 @@ function createModalShell(id: string, titleText: string): {
  * Opens a simple About dialog describing what GDiary is and how it works.
  */
 export function openAboutDialog(): void {
-  const { dialog, body } = createModalShell('about-dialog', 'About GDiary');
+  const { dialog, body } = createModalShell('about-dialog', 'About');
 
   const whatSection = document.createElement('section');
   whatSection.className = 'dialog-section';
+
+  const brand = document.createElement('div');
+  brand.className = 'brand-row about-brand';
+
+  const logo = document.createElement('img');
+  logo.src = '/icon.svg';
+  logo.alt = '';
+  logo.width = 36;
+  logo.height = 36;
+  logo.className = 'brand-logo';
+
+  const brandTitle = document.createElement('h1');
+  brandTitle.textContent = 'GDiary';
+
+  brand.append(logo, brandTitle);
+
   const whatText = document.createElement('p');
   whatText.className = 'dialog-text';
   whatText.textContent =
     'GDiary is a simple, fast personal diary that runs entirely in your browser and saves every entry directly into a "GDiary" Google Sheet in your own Google Drive.';
-  whatSection.append(whatText);
+  whatSection.append(brand, whatText);
 
   const tabsSection = document.createElement('section');
   tabsSection.className = 'dialog-section';
@@ -201,6 +217,7 @@ export function openStorageDialog(options: StorageDialogOptions): void {
     const sheetId = localStorage.getItem(options.storageSheetIdKey);
     const schemaRaw = localStorage.getItem(options.storageSchemaKey);
     const themePref = localStorage.getItem(STORAGE_THEME_KEY);
+    const loginHint = getLoginHint();
 
     inspector.replaceChildren(
       createInspectorRow(
@@ -210,6 +227,7 @@ export function openStorageDialog(options: StorageDialogOptions): void {
           : 'Expired / None (refreshes on Add Entry)'
       ),
       createInspectorRow('Cookies', cookieCount === 0 ? 'None (0)' : `${cookieCount} present`),
+      createInspectorRow('localStorage: login hint', loginHint || '(not set)'),
       createInspectorRow('localStorage: sheet ID', sheetId || '(not set)'),
       createInspectorRow('localStorage: form cache', getSchemaSummary(schemaRaw)),
       createInspectorRow('localStorage: theme', themePref || 'light (default)'),

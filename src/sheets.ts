@@ -59,6 +59,18 @@ export function getConfigSheetUrl(spreadsheetId: string): string {
   return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit#gid=1`;
 }
 
+export async function fetchUserEmail(token: string): Promise<string | null> {
+  try {
+    const data = await apiFetch<{ user?: { emailAddress?: string } }>(
+      `${DRIVE_API}/about?fields=user(emailAddress)`,
+      token
+    );
+    return data.user?.emailAddress?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function findSpreadsheet(token: string): Promise<string | null> {
   const q = `name='${SPREADSHEET_TITLE}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`;
   const params = new URLSearchParams({
